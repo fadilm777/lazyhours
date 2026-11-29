@@ -1,0 +1,18 @@
+[package]
+name = "lazyhours"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A terminal daily work log for contractors"
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+crossterm = "0.29"
+directories = "6"
+rusqlite = { version = "0.38", features = ["bundled"] }
+ratatui = "0.30.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+unicode-width = "0.2"

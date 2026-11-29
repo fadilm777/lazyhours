@@ -1,0 +1,9 @@
+# Cargo build output and Rust toolchain artifacts
+/target/
+**/*.rs.bk
+rustc-ice-*.txt
+
+# Local work logs and project databases
+/hours/
+*.sqlite3
+*.sqlite3-*
