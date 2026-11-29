@@ -17,7 +17,7 @@ fn main() -> Result<()> {
     let path = match args.next().as_deref() {
         Some("--help" | "-h") => {
             println!(
-                "lazyhours — daily contracting work log\n\nUsage: lazyhours [--project-db PATH]\n\nEvery launch opens a searchable project picker. Use arrows and Enter\nto select; type to filter; Ctrl+N creates a project and its hours folder.\nDaily files: HOURS_FOLDER/YYYY/Month/D.json\nDefault project database: {}\n\nPress n to add a day, e to edit, F2 to save, q to quit.",
+                "lazyhours — daily contracting work log\n\nUsage: lazyhours [--project-db PATH]\n\nEvery launch opens a searchable project picker. Use arrows and Enter\nto select; type to filter; Ctrl+N creates a project and its hours folder.\nDaily files: HOURS_FOLDER/YYYY/Month/D.json\nDefault project database: {}\n\nPress n to add a day, e to edit, Ctrl+R to save, q to quit.",
                 projects::default_database()?.display()
             );
             return Ok(());

@@ -7,6 +7,10 @@ use chrono::{Local, NaiveDate};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::widgets::TableState;
 
+pub(crate) fn is_save_key(key: KeyEvent) -> bool {
+    key.code == KeyCode::Char('r') && key.modifiers == KeyModifiers::CONTROL
+}
+
 pub struct Form {
     pub fields: [String; 5],
     pub active: usize,
@@ -141,6 +145,7 @@ pub struct App {
     pub form: Option<Form>,
     pub confirm: Option<Confirm>,
     pub error: Option<String>,
+    pub save_message: Option<&'static str>,
     pub quit: bool,
     store: Store,
 }
@@ -157,6 +162,7 @@ impl App {
             form: None,
             confirm: None,
             error: None,
+            save_message: None,
             quit: false,
             store,
         })
@@ -246,18 +252,25 @@ impl App {
                 let index = saved.sessions.len() - 1;
                 (saved, index)
             };
+            let message = if form.original_date.is_some() {
+                "Work entry updated."
+            } else {
+                "Work entry logged."
+            };
             self.form = None;
             self.reload(Some((saved.date.to_string(), index)))?;
+            self.save_message = Some(message);
         }
         Ok(())
     }
     pub fn event(&mut self, event: Event) {
-        if self.error.is_some() {
+        if self.error.is_some() || self.save_message.is_some() {
             if let Event::Key(key) = event
                 && key.kind != KeyEventKind::Release
                 && matches!(key.code, KeyCode::Enter | KeyCode::Esc)
             {
                 self.error = None;
+                self.save_message = None;
             }
             return;
         }
@@ -306,7 +319,7 @@ impl App {
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         if self.form.is_some() {
-            if key.code == KeyCode::F(2) && key.modifiers.is_empty() {
+            if is_save_key(key) {
                 self.save()?;
             } else if key.code == KeyCode::Esc || (ctrl && key.code == KeyCode::Char('c')) {
                 if self.form.as_ref().is_some_and(Form::dirty) {
@@ -359,8 +372,11 @@ mod tests {
         let mut app = App::new(Store::open(&dir.path().join("test.db")).unwrap()).unwrap();
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
         app.form.as_mut().unwrap().fields[4] = "Implement TUI".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert_eq!(app.entries.len(), 1);
+        assert!(app.form.is_none());
+        assert_eq!(app.save_message, Some("Work entry logged."));
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         assert!(app.form.is_none());
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         app.form.as_mut().unwrap().fields[4] = "Unsaved".into();
@@ -380,7 +396,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut app = App::new(Store::open(&dir.path().join("test.db")).unwrap()).unwrap();
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert!(app.form.is_some());
         assert!(app.entries.is_empty());
         let form = app.form.as_mut().unwrap();
@@ -400,12 +416,14 @@ mod tests {
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
         assert!(app.confirm.is_none());
         assert_eq!(app.form.as_ref().unwrap().fields[4], "Draft work");
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         press(&mut app, KeyCode::Char('e'), KeyModifiers::NONE);
         app.form.as_mut().unwrap().fields[4] = "Updated work".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert_eq!(app.entries.len(), 1);
         assert_eq!(app.entries[0].work, "Updated work");
+        assert_eq!(app.save_message, Some("Work entry updated."));
     }
     #[test]
     fn second_log_on_today_appends_and_prefills_shared_notes() {
@@ -417,7 +435,8 @@ mod tests {
             Local::now().date_naive().to_string()
         );
         app.form.as_mut().unwrap().fields[4] = "Original work".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
         assert_eq!(
             app.form.as_ref().unwrap().fields[0],
@@ -425,7 +444,7 @@ mod tests {
         );
         assert_eq!(app.form.as_ref().unwrap().fields[4], "Original work");
         app.form.as_mut().unwrap().fields[4] = "Original work and review".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert!(app.form.is_none());
         assert_eq!(app.entries.len(), 1);
         assert_eq!(app.row_count(), 2);
@@ -465,7 +484,7 @@ mod tests {
         app.event(Event::Paste("Onboarding".into()));
         press(&mut app, KeyCode::BackTab, KeyModifiers::SHIFT);
         assert_eq!(app.form.as_ref().unwrap().active, 2);
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert_eq!(app.entries[0].minutes(), 105);
         assert_eq!(app.store.entries().unwrap()[0].minutes(), 105);
     }
@@ -556,7 +575,8 @@ mod tests {
         press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
         press(&mut app, KeyCode::Char('u'), KeyModifiers::CONTROL);
         app.event(Event::Paste("Updated shared notes".into()));
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(app.entries[0].sessions[0].minutes, 60);
         assert_eq!(app.entries[0].sessions[1].minutes, 90);
         assert_eq!(app.entries[0].work, "Updated shared notes");
@@ -571,11 +591,12 @@ mod tests {
         let mut app = App::new(Store::open(dir.path()).unwrap()).unwrap();
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
         app.form.as_mut().unwrap().fields[4] = "Original".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
         app.form.as_mut().unwrap().fields[2].clear();
         app.form.as_mut().unwrap().fields[4] = "Unsaved".into();
-        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert!(app.error.is_some());
         assert!(app.form.is_some());
         let saved = app.store.entries().unwrap();

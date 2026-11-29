@@ -49,7 +49,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         draw_log(frame, app, regions[1]);
     }
     let help = if app.form.is_some() {
-        " Tab/Shift+Tab field · ←/→ cursor · Enter next/newline · F2 save · Esc cancel"
+        " Tab/Shift+Tab field · ←/→ cursor · Enter next/newline · Ctrl+R save · Esc cancel"
     } else {
         " n new session · Enter/e edit · d delete session · ↑/↓ select · q quit"
     };
@@ -94,6 +94,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     }
     if let Some(error) = &app.error {
         draw_error(frame, error);
+    } else if let Some(message) = app.save_message {
+        let dialog = area.centered(Constraint::Length(32), Constraint::Length(5));
+        draw_message(frame, dialog, " Success ", message, Color::LightGreen);
     }
 }
 
@@ -108,12 +111,16 @@ pub fn draw_error(frame: &mut Frame, message: &str) {
         width,
         height,
     );
+    draw_message(frame, dialog, " Error ", message, Color::LightRed);
+}
+
+fn draw_message(frame: &mut Frame, dialog: Rect, title: &str, message: &str, color: Color) {
     frame.render_widget(Clear, dialog);
     frame.render_widget(
         Paragraph::new(format!("{message}\n\nEnter / Esc to close"))
             .wrap(Wrap { trim: false })
-            .style(Style::default().fg(Color::LightRed))
-            .block(panel(" Error ").border_style(Style::default().fg(Color::LightRed))),
+            .style(Style::default().fg(color))
+            .block(panel(title).border_style(Style::default().fg(color))),
         dialog,
     );
 }
@@ -390,7 +397,7 @@ mod tests {
         assert!(content.contains("Total · automatic"));
         assert!(content.contains("08:00"));
         assert!(content.contains("Work done"));
-        assert!(content.contains("F2"));
+        assert!(content.contains("Ctrl+R"));
         assert!(!content.contains("Status"));
         let mut small = Terminal::new(TestBackend::new(40, 10)).unwrap();
         small.draw(|f| draw(f, &mut app)).unwrap();
@@ -458,7 +465,10 @@ mod tests {
             KeyCode::Char('n'),
             KeyModifiers::NONE,
         )));
-        app.event(Event::Key(KeyEvent::new(KeyCode::F(2), KeyModifiers::NONE)));
+        app.event(Event::Key(KeyEvent::new(
+            KeyCode::Char('r'),
+            KeyModifiers::CONTROL,
+        )));
         assert!(app.error.is_some());
         let mut terminal = Terminal::new(TestBackend::new(70, 24)).unwrap();
         terminal.draw(|f| draw(f, &mut app)).unwrap();
@@ -469,6 +479,26 @@ mod tests {
         app.event(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
         assert!(app.error.is_none());
         assert!(app.form.is_some());
+    }
+    #[test]
+    fn successful_save_shows_dismissible_popup() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(crate::store::Store::open(dir.path()).unwrap()).unwrap();
+        app.event(Event::Key(KeyEvent::new(
+            KeyCode::Char('n'),
+            KeyModifiers::NONE,
+        )));
+        app.form.as_mut().unwrap().fields[4] = "Review".into();
+        app.event(Event::Key(KeyEvent::new(
+            KeyCode::Char('r'),
+            KeyModifiers::CONTROL,
+        )));
+        let mut terminal = Terminal::new(TestBackend::new(70, 24)).unwrap();
+        terminal.draw(|f| draw(f, &mut app)).unwrap();
+        assert!(lines(&terminal).join("\n").contains("Work entry logged."));
+        app.event(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
+        assert!(app.save_message.is_none());
+        assert!(!app.quit);
     }
     #[test]
     fn multiple_session_rows_share_notes_and_count_as_one_day() {

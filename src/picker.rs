@@ -174,7 +174,7 @@ impl Picker {
                         KeyCode::Esc => {
                             self.form = None;
                         }
-                        KeyCode::F(2) if key.modifiers.is_empty() => return self.create(projects),
+                        _ if crate::app::is_save_key(key) => return self.create(projects),
                         KeyCode::Enter if self.form.as_ref().is_some_and(|f| f.active == 1) => {
                             return self.create(projects);
                         }
@@ -385,7 +385,7 @@ pub fn draw(frame: &mut Frame, picker: &mut Picker) {
         );
     }
     let help = if picker.form.is_some() {
-        " Tab / Shift+Tab field · Enter next / create · F2 create\n Ctrl+U clear field · Esc cancel"
+        " Tab / Shift+Tab field · Enter next / create · Ctrl+R create\n Ctrl+U clear field · Esc cancel"
     } else {
         " ↑ / ↓ or Tab / Shift+Tab cycle · Enter select · Type to search\n Ctrl+U clear search · Ctrl+N new project · Esc quit"
     };
@@ -486,7 +486,7 @@ mod tests {
         let mut p = picker();
         event(&mut p, &db, KeyCode::Char('n'), KeyModifiers::CONTROL);
         p.event(Event::Paste("New client".into()), &db);
-        event(&mut p, &db, KeyCode::F(2), KeyModifiers::NONE);
+        event(&mut p, &db, KeyCode::Char('r'), KeyModifiers::CONTROL);
         assert!(p.form.is_some());
         assert!(db.list().unwrap().is_empty());
         assert!(p.error.is_some());
@@ -552,6 +552,6 @@ mod tests {
         event(&mut p, &db, KeyCode::Char('n'), KeyModifiers::CONTROL);
         terminal.draw(|frame| draw(frame, &mut p)).unwrap();
         assert!(content(&terminal).contains("Hours folder"));
-        assert!(content(&terminal).contains("F2 create"));
+        assert!(content(&terminal).contains("Ctrl+R create"));
     }
 }
