@@ -11,21 +11,7 @@ Install stable Rust (1.88 or newer), then:
 cargo run --release
 ```
 
-Every launch opens a searchable TUI project picker, including when only one
-project exists. The first match is highlighted automatically:
-
-- **↑ / ↓** or **Tab / Shift+Tab** cycle through projects and the **+ New project** row.
-- **Enter** opens the highlighted project. No typing is required.
-- Type to filter by project name or hours-folder path. Matching is case-insensitive
-  and fuzzy: `plr` can find `Polar Aerospace`. Separate search words with spaces.
-- **Ctrl+U** clears the search; **Backspace** edits it.
-- **Ctrl+N**, or selecting **+ New project**, opens the creation form.
-- **Esc** quits the picker. Letters such as `n`, `q`, `j`, and `k` are search text.
-
-The preview shows the selected project's name and hours-folder path. In the
-creation form, enter a name and path, use **Tab / Shift+Tab** to change fields,
-and press **Enter** on the path field or **F2** to create the project.
-**Esc** cancels creation; errors preserve the form. Missing hours folders are
+Missing hours folders are
 created on save, and project names and folders must be unique.
 
 Folder paths may be absolute or relative to the current directory; `~/` is
@@ -49,30 +35,6 @@ The compact, left-aligned Workdays table shows one row per session: day, date,
 start, end, and worked time. Full work notes
 appear in the separate panel below. Start, End, and the automatic Total are
 stacked vertically in the entry form.
-
-## Daily workflow
-
-1. Press **n** to open a new session. The date always defaults to today, with its weekday derived automatically.
-2. Enter a complete start/end pair. If that date already has logs, its shared work description loads automatically for editing. The session total updates automatically.
-3. Press **Tab / Shift+Tab** to move between fields. **Enter** advances through
-   the date and time fields and inserts a newline in the work description.
-4. Press **F2** to save. Validation errors keep your input intact.
-5. Use **↑ / ↓** (or **j / k**) to browse sessions, **Enter / e** to edit the selected session and shared day notes, **d** to delete a session with confirmation, and **q** to quit.
-
-**Esc** cancels an entry, with confirmation when there are unsaved changes.
-Within a field, **← / →**, **Home / End**, **Backspace**, and **Delete** edit text.
-**Ctrl+U** clears the current field. Up/down arrows move between fields. Clipboard paste is supported in terminals
-that provide bracketed paste.
-
-Dates use `YYYY-MM-DD`; the weekday is derived automatically. Times use 24-hour
-`HH:MM`. An end time earlier than the start means the following day; the entry
-belongs to its starting date. Equal start/end times are rejected.
-
-The total is calculated automatically from start/end times and shown as **HH:MM**
-(for example `01:45` for one hour and 45 minutes). It is read-only and skipped by
-Tab navigation. The same format is used in Workdays, At a glance, and saved JSON;
-day/weekly/monthly totals can exceed 24 hours (for example `125:30`). No decimal-hour
-input or conversion is required.
 
 There is one JSON file per date, containing one or more complete sessions and
 one shared work description. Saving a new log for an existing date appends its
